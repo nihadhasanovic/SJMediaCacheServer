@@ -256,7 +256,7 @@
     [self willClear];
     [_mContent removeObserver:self];
     [_mContent readwriteRelease];
-    [_mContent closeRead];
+    [_mContent close]; // its write handle as well, or every downloaded segment keeps a file open
     [self didClear];
 }
 
