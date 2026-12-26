@@ -136,10 +136,13 @@
     }
 }
 
+/// The delegate is called after the lock is released, here and in contentDidReady:range:. It takes its own lock, and calls
+/// this reader while it holds it: a download that ended while its reader was closed made the two wait for each other.
 - (void)abortWithError:(nullable NSError *)error {
     @synchronized (self) {
-        [self _abortWithError:error];
+        if ( ![self _abortWithError:error] ) return;
     }
+    [_delegate reader:self didAbortWithError:error];
 }
 
 #pragma mark -
@@ -175,6 +178,8 @@
         switch ( _mStatus ) {
             case MCSReaderStatusFinished:
             case MCSReaderStatusAborted:
+                [content readwriteRelease]; // was retained to be read
+                return;
             case MCSReaderStatusReadyToRead:
                 /* reutrn */
                 return;
@@ -186,13 +191,17 @@
                 [_mContent registerObserver:self];
                 NSRange contentRange = NSMakeRange(_mContent.position, (NSInteger)_mContent.length);
                 _mAvailableLength = NSIntersectionRange(contentRange, _mRange).length;
-                [_delegate readerWasReadyToRead:self];
-                if ( _mAvailableLength != 0 && _mReadLength < _mAvailableLength )
-                    [_delegate reader:self hasAvailableDataWithLength:(NSInteger)(_mAvailableLength - _mReadLength)];
             }
                 break;
         }
     }
+    [_delegate readerWasReadyToRead:self];
+
+    UInt64 unreadLength = 0;
+    @synchronized (self) {
+        if ( _mReadLength < _mAvailableLength ) unreadLength = _mAvailableLength - _mReadLength;
+    }
+    if ( unreadLength != 0 ) [_delegate reader:self hasAvailableDataWithLength:(NSInteger)unreadLength];
 }
 
 #pragma mark - MCSAssetContentObserver
@@ -207,22 +216,22 @@
 
 #pragma mark - unlocked
 
-- (void)_abortWithError:(nullable NSError *)error {
+/// Returns whether the reader was still open; the caller tells the delegate.
+- (BOOL)_abortWithError:(nullable NSError *)error {
     switch ( _mStatus ) {
         case MCSReaderStatusFinished:
         case MCSReaderStatusAborted:
             /* return */
-            return;
+            return NO;
         case MCSReaderStatusUnknown:
         case MCSReaderStatusPreparing:
         case MCSReaderStatusReadyToRead: {
             _mStatus = MCSReaderStatusAborted;
             [self _clear];
             [self didAbortWithError:error];
-            [_delegate reader:self didAbortWithError:error];
             MCSContentReaderDebugLog(@"%@: <%p>.abort { error: %@ };\n", NSStringFromClass(self.class), self, error);
+            return YES;
         }
-            break;
     }
 }
 

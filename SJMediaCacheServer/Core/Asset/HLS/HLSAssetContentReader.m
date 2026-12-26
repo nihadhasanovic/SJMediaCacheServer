@@ -39,9 +39,7 @@
     }
     else {
         mTask = [MCSContents request:[mRequest mcs_requestWithHTTPAdditionalHeaders:[mAsset.configuration HTTPAdditionalHeadersForDataRequestsOfType:MCSDataTypeHLSPlaylist]] networkTaskPriority:mPriority completion:^(id<MCSDownloadTask>  _Nonnull task, id<MCSDownloadResponse> _Nullable response, NSData * _Nullable data, NSError * _Nullable error) {
-            @synchronized (self) {
-                [self _downloadDidCompleteWithTask:task data:data error:error];
-            }
+            [self _downloadDidCompleteWithTask:task data:data error:error];
         }];
     }
 }
@@ -52,10 +50,12 @@
 
 #pragma mark - mark
 
-/// unlocked
+/// Not called with the lock held: see MCSAssetContentReader abortWithError:.
 - (void)_downloadDidCompleteWithTask:(id<MCSDownloadTask>)task data:(NSData *_Nullable)data error:(NSError *_Nullable)downloadError {
-    if ( self.status == MCSReaderStatusAborted ) return;
-    mTask = nil;
+    @synchronized (self) {
+        if ( self.status == MCSReaderStatusAborted ) return;
+        mTask = nil;
+    }
     
     NSError *error = nil;
     if ( downloadError != nil ) {
@@ -108,9 +108,7 @@
     }
     else {
         mTask = [MCSContents request:[mRequest mcs_requestWithHTTPAdditionalHeaders:[mAsset.configuration HTTPAdditionalHeadersForDataRequestsOfType:MCSDataTypeHLSAESKey]] networkTaskPriority:mPriority completion:^(id<MCSDownloadTask>  _Nonnull task, id<MCSDownloadResponse> _Nullable response, NSData * _Nullable data, NSError * _Nullable downloadError) {
-            @synchronized (self) {
-                [self _downloadDidCompleteWithResponse:response data:data error:downloadError];
-            }
+            [self _downloadDidCompleteWithResponse:response data:data error:downloadError];
         }];
     }
 }
@@ -121,10 +119,12 @@
 
 #pragma mark - mark
 
-/// unlocked
+/// Not called with the lock held: see MCSAssetContentReader abortWithError:.
 - (void)_downloadDidCompleteWithResponse:(id<MCSDownloadResponse>)response data:(NSData *_Nullable)data error:(NSError *_Nullable)downloadError {
-    if ( self.status == MCSReaderStatusAborted ) return;
-    mTask = nil;
+    @synchronized (self) {
+        if ( self.status == MCSReaderStatusAborted ) return;
+        mTask = nil;
+    }
     
     NSError *error = nil;
     if ( downloadError != nil ) {
@@ -177,9 +177,7 @@
     }
     else {
         mTask = [MCSContents request:[mRequest mcs_requestWithHTTPAdditionalHeaders:[mAsset.configuration HTTPAdditionalHeadersForDataRequestsOfType:MCSDataTypeHLSSubtitles]] networkTaskPriority:mPriority completion:^(id<MCSDownloadTask>  _Nonnull task, id<MCSDownloadResponse> _Nullable response, NSData * _Nullable data, NSError * _Nullable downloadError) {
-            @synchronized (self) {
-                [self _downloadDidCompleteWithData:data error:downloadError];
-            }
+            [self _downloadDidCompleteWithData:data error:downloadError];
         }];
     }
 }
@@ -190,10 +188,12 @@
 
 #pragma mark - mark
 
-/// unlocked
+/// Not called with the lock held: see MCSAssetContentReader abortWithError:.
 - (void)_downloadDidCompleteWithData:(NSData *_Nullable)data error:(NSError *_Nullable)downloadError {
-    if ( self.status == MCSReaderStatusAborted ) return;
-    mTask = nil;
+    @synchronized (self) {
+        if ( self.status == MCSReaderStatusAborted ) return;
+        mTask = nil;
+    }
     
     NSError *error = nil;
     if ( downloadError != nil ) {
@@ -243,9 +243,7 @@
     }
     else {
         mTask = [MCSContents request:[mRequest mcs_requestWithHTTPAdditionalHeaders:[mAsset.configuration HTTPAdditionalHeadersForDataRequestsOfType:MCSDataTypeHLSInit]] networkTaskPriority:mPriority completion:^(id<MCSDownloadTask>  _Nonnull task, id<MCSDownloadResponse> _Nullable response, NSData * _Nullable data, NSError * _Nullable downloadError) {
-            @synchronized (self) {
-                [self _downloadDidCompleteWithResponse:response data:data error:downloadError];
-            }
+            [self _downloadDidCompleteWithResponse:response data:data error:downloadError];
         }];
     }
 }
@@ -256,10 +254,12 @@
 
 #pragma mark - mark
 
-/// unlocked
+/// Not called with the lock held: see MCSAssetContentReader abortWithError:.
 - (void)_downloadDidCompleteWithResponse:(id<MCSDownloadResponse> _Nullable)response data:(NSData *_Nullable)data error:(NSError *_Nullable)downloadError {
-    if ( self.status == MCSReaderStatusAborted ) return;
-    mTask = nil;
+    @synchronized (self) {
+        if ( self.status == MCSReaderStatusAborted ) return;
+        mTask = nil;
+    }
     
     NSError *error = nil;
     if ( downloadError != nil ) {

@@ -133,25 +133,23 @@ typedef NS_ENUM(NSUInteger, HLSPrefetcherState) {
     }
 }
 
+/// The reader and the associated prefetchers are stopped after the lock is released: they call this prefetcher while they
+/// hold their own locks.
 - (void)cancel {
+    id<MCSAssetReader> reader = nil;
+    NSArray<id<MCSPrefetcher>> *associatedAssetPrefetchers = nil;
     @synchronized (self) {
-        switch (mState) {
-            case HLSPrefetcherStateUnknown:
-            case HLSPrefetcherStatePreparing:
-            case HLSPrefetcherStatePrefetching: {
-                mState = HLSPrefetcherStateCompleted;
-                if ( mCurReader != nil ) [mCurReader abortWithError:nil];
-                if ( mAssociatedAssetPrefechers != nil ) [mAssociatedAssetPrefechers makeObjectsPerformSelector:@selector(cancel)];
-                [self _notifyComplete:[NSError mcs_errorWithCode:MCSCancelledError userInfo:@{
-                    MCSErrorUserInfoObjectKey : self,
-                    MCSErrorUserInfoReasonKey : @"预加载被取消了"
-                }]];
-            }
-                break;
-            case HLSPrefetcherStateCompleted:
-                break;
-        }
+        if ( mState == HLSPrefetcherStateCompleted ) return;
+        mState = HLSPrefetcherStateCompleted;
+        reader = mCurReader;
+        associatedAssetPrefetchers = mAssociatedAssetPrefechers;
     }
+    [reader abortWithError:nil];
+    [associatedAssetPrefetchers makeObjectsPerformSelector:@selector(cancel)];
+    [self _notifyComplete:[NSError mcs_errorWithCode:MCSCancelledError userInfo:@{
+        MCSErrorUserInfoObjectKey : self,
+        MCSErrorUserInfoReasonKey : @"预加载被取消了"
+    }]];
 }
 
 #pragma mark - MCSAssetReaderDelegate

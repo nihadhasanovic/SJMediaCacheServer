@@ -132,12 +132,16 @@
     }
 }
 
+/// The prefetcher is cancelled after the lock is released: it completes this operation while it holds its own lock.
 - (void)cancel {
+    id<MCSPrefetcher> prefetcher = nil;
     @synchronized (self) {
         if ( _isFinished ) return;
         _isCancelled = YES;
+        prefetcher = _prefetcher;
         [self _completeOperationIfExecuting];
     }
+    [prefetcher cancel];
 }
 
 #pragma mark -
@@ -148,7 +152,6 @@
     [self willChangeValueForKey:@"isFinished"];
     [self willChangeValueForKey:@"isExecuting"];
 
-    if ( _isCancelled ) [_prefetcher cancel];
     _prefetcher = nil;
     _isExecuting = NO;
     _isFinished = YES;

@@ -114,24 +114,19 @@ typedef NS_ENUM(NSUInteger, FILEPrefetcherState) {
     }
 }
 
+/// The reader is stopped after the lock is released: it calls this prefetcher while it holds its own lock.
 - (void)cancel {
+    id<MCSAssetReader> reader = nil;
     @synchronized (self) {
-        switch (mState) {
-            case FILEPrefetcherStateUnknown:
-            case FILEPrefetcherStatePreparing:
-            case FILEPrefetcherStatePrefetching: {
-                mState = FILEPrefetcherStateCompleted;
-                if ( mCurReader != nil ) [mCurReader abortWithError:nil];
-                [self _notifyComplete:[NSError mcs_errorWithCode:MCSCancelledError userInfo:@{
-                    MCSErrorUserInfoObjectKey : self,
-                    MCSErrorUserInfoReasonKey : @"预加载被取消了"
-                }]];
-            }
-                break;
-            case FILEPrefetcherStateCompleted:
-                break;
-        }
+        if ( mState == FILEPrefetcherStateCompleted ) return;
+        mState = FILEPrefetcherStateCompleted;
+        reader = mCurReader;
     }
+    [reader abortWithError:nil];
+    [self _notifyComplete:[NSError mcs_errorWithCode:MCSCancelledError userInfo:@{
+        MCSErrorUserInfoObjectKey : self,
+        MCSErrorUserInfoReasonKey : @"预加载被取消了"
+    }]];
 }
 
 #pragma mark -
