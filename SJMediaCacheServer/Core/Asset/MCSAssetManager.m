@@ -188,6 +188,7 @@
 /// 清理asset; 读取中的资源不会被删除
 ///
 - (void)trimAssetsForLastReadingTime:(NSTimeInterval)timeLimit notIn:(nullable NSDictionary<MCSAssetTypeNumber *, NSArray<MCSAssetIDNumber *> *> *)assets countLimit:(NSInteger)countLimit {
+    NSArray<MCSAssetUsageLog *> *logs = nil;
     @synchronized (self) {
         // 过滤被使用中的资源
         NSMutableSet<NSNumber *> *readwriteFileAssets = NSMutableSet.set;
@@ -255,18 +256,22 @@
                             @"SELECT * FROM MCSAssetUsageLog WHERE ( (asset NOT IN (%@) AND assetType = %ld) OR (asset NOT IN (%@) AND assetType = %ld) OR (asset NOT IN (%@) AND assetType = %ld) ) \
                                                                AND updatedTime <= %lf;", s0, MCSAssetTypeFILE, s1, MCSAssetTypeHLS, s2, MCSAssetTypeLocalFile, timeLimit] error:NULL];
         }
-        NSArray<MCSAssetUsageLog *> *logs = [mSqlite3 objectsForClass:MCSAssetUsageLog.class rowDatas:rows error:NULL];
-        if ( logs.count == 0 )
-            return;
-        
-        // 删除
-        NSMutableArray<id<MCSAsset> > *results = NSMutableArray.array;
-        [logs enumerateObjectsUsingBlock:^(MCSAssetUsageLog * _Nonnull obj, NSUInteger idx, BOOL * _Nonnull stop) {
-            id<MCSAsset> asset = [self _queryAssetForAssetId:obj.asset type:obj.assetType];
-            if ( asset != nil ) [results addObject:asset];
-        }];
-
-        [self _removeAssetsInArray:results];
+        logs = [mSqlite3 objectsForClass:MCSAssetUsageLog.class rowDatas:rows error:NULL];
+    }
+    
+    // One asset per lock. Removing them all took seconds, in which every other asset waited: no video loaded.
+    for ( MCSAssetUsageLog *log in logs ) {
+        @autoreleasepool {
+            @synchronized (self) {
+                id<MCSAsset> asset = [self _queryAssetForAssetId:log.asset type:log.assetType];
+                // Not one that was read since.
+                if ( asset != nil && asset.readwriteCount == 0 && mUsageLogs[asset.name].updatedTime <= timeLimit ) {
+                    [self _removeAssetsInArray:@[asset]];
+                }
+            }
+        }
+        // The lock is not fair: taken again at once, the others would hardly get it.
+        usleep(1000);
     }
 }
 
