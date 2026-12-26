@@ -9,7 +9,7 @@
 #import "MCSConsts.h"
 
 @implementation MCSReadwrite {
-    NSInteger mReadwriteCount;
+    _Atomic(NSInteger) mReadwriteCount;
 }
 
 #ifdef DEBUG
@@ -20,10 +20,10 @@
 }
 #endif
 
+/// Takes no lock: the asset manager asks every asset for its count while it holds its own lock, and an asset asks the
+/// manager for other assets while it holds its own (HLSAsset _onPlaylist:). Waiting here, the two deadlocked.
 - (NSInteger)readwriteCount {
-    @synchronized (self) {
-        return mReadwriteCount;
-    }
+    return mReadwriteCount;
 }
 
 - (instancetype)readwriteRetain {
