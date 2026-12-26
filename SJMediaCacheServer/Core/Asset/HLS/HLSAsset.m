@@ -492,21 +492,22 @@ static NSString *HLS_AES_KEY_MIME_TYPE = @"application/octet-stream";
 
 #pragma mark - readwrite
 
+/// The master is told outside of this asset's lock, here and in readwriteRelease: it asks its variant whether it is stored
+/// while it holds its own lock (_check). A video played while its prefetch ended made the two wait for each other, and the
+/// server, which answers all requests on one queue, with them.
 - (instancetype)readwriteRetain {
-    @synchronized (self) {
-        [super readwriteRetain];
-        if ( mMasterAsset != nil ) [mMasterAsset readwriteRetain];
-    }
+    [self.masterAsset readwriteRetain];
+    [super readwriteRetain];
     return self;
 }
 
 - (void)readwriteRelease {
     @synchronized (self) {
         [super readwriteRelease];
-        if ( mMasterAsset != nil ) [mMasterAsset readwriteRelease];
         if ( !mAssembled ) [self _check];
         else if ( !mFullyTrimmed ) [self _trimRedundantSegmentContents];
     }
+    [self.masterAsset readwriteRelease];
 }
 
 #ifdef DEBUG
