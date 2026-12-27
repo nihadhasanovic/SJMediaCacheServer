@@ -315,6 +315,7 @@
     id<MCSAssetContent>_Nullable mHTTPContent;
     id<MCSDownloadTask>_Nullable mTask;
     float mNetworkTaskPriority;
+    UInt64 mPosition; // of the next data the running task brings
 }
 @end
 
@@ -367,6 +368,7 @@
 - (void)downloadTask:(id<MCSDownloadTask>)task willPerformHTTPRedirectionWithNewRequest:(NSURLRequest *)request { }
 
 - (void)downloadTask:(id<MCSDownloadTask>)task didReceiveResponse:(id<MCSDownloadResponse>)response {
+    mPosition = response.range.location;
     if ( mHTTPContent == nil ) {
         NSError *error = nil;
         mHTTPContent = [mAsset createContentWithDataType:mDataType response:response error:&error]; // retain for write and prevent deletion
@@ -387,9 +389,10 @@
 
 - (void)downloadTask:(id<MCSDownloadTask>)task didReceiveData:(NSData *)data {
     NSError *error = nil;
-    if ( ![mHTTPContent writeData:data error:&error] ) { // write data
+    if ( ![mHTTPContent writeData:data atPosition:mPosition error:&error] ) { // write data
         [self abortWithError:error];
     }
+    mPosition += data.length;
 }
 
 - (void)downloadTask:(id<MCSDownloadTask>)task didCompleteWithError:(NSError *)error {

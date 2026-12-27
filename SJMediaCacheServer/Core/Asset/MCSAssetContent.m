@@ -6,6 +6,7 @@
 //
 
 #import "MCSAssetContent.h"
+#import "MCSError.h"
 #import "NSFileHandle+MCS.h"
 #import "NSFileManager+MCS.h"
 #import "MCSUtils.h"
@@ -136,12 +137,27 @@
     }
 }
 
-- (BOOL)writeData:(NSData *)data error:(out NSError **)errorPtr {
-    UInt64 length = data.length;
+/// By position, not to the end: a cancelled download can still bring data after another one went on from here, and a server
+/// can answer a request for the rest with the whole file.
+- (BOOL)writeData:(NSData *)data atPosition:(UInt64)position error:(out NSError **)errorPtr {
+    UInt64 length = 0;
     NSArray<id<MCSAssetContentObserver>> *observers = nil;
     NSError *error = nil;
     @try {
         @synchronized (self) {
+            UInt64 end = mPosition + mLength;
+            if ( position > end ) {
+                error = [NSError mcs_errorWithCode:MCSInvalidResponseError userInfo:@{
+                    MCSErrorUserInfoObjectKey : self,
+                    MCSErrorUserInfoReasonKey : [NSString stringWithFormat:@"The data at %llu does not follow the end at %llu.", position, end]
+                }];
+                if ( errorPtr != NULL ) *errorPtr = error;
+                return NO;
+            }
+            if ( position + data.length <= end ) return YES;
+            if ( position < end ) data = [data subdataWithRange:NSMakeRange((NSUInteger)(end - position), data.length - (NSUInteger)(end - position))];
+            length = data.length;
+
             /// create writer
             if ( mWriter == nil ) {
                 NSFileHandle *writer = [NSFileHandle mcs_fileHandleForWritingToURL:[NSURL fileURLWithPath:mFilePath] error:&error];

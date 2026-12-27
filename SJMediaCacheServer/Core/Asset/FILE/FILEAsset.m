@@ -333,7 +333,7 @@
             NSData *data = [reader readDataAtPosition:position capacity:capacity error:&error];
             if ( error != nil || data.length == 0 )
                 break;
-            if ( ![writer writeData:data error:&error] )
+            if ( ![writer writeData:data atPosition:position error:&error] )
                 break;
             position += data.length;
             if ( position == NSMaxRange(readRange) ) break;

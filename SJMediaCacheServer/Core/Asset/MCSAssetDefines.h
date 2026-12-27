@@ -15,7 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol MCSAssetContent <MCSReadwriteReference> 
 - (nullable NSData *)readDataAtPosition:(UInt64)position capacity:(UInt64)capacity error:(out NSError **)error;
 - (BOOL)rewindWithError:(out NSError **)error;
-- (BOOL)writeData:(NSData *)data error:(out NSError **)error;
+/// Writes the part of the data that is not there yet. Data further on than the end is refused.
+- (BOOL)writeData:(NSData *)data atPosition:(UInt64)position error:(out NSError **)error;
 - (void)closeWrite;
 - (void)closeRead;
 - (void)close;
