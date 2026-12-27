@@ -371,7 +371,14 @@
     mPosition = response.range.location;
     if ( mHTTPContent == nil ) {
         NSError *error = nil;
-        mHTTPContent = [mAsset createContentWithDataType:mDataType response:response error:&error]; // retain for write and prevent deletion
+        id<MCSAssetContent> content = [mAsset createContentWithDataType:mDataType response:response error:&error]; // retain for write and prevent deletion
+        @synchronized (self) {
+            if ( self.status == MCSReaderStatusAborted ) { // meanwhile; it released nothing
+                [content readwriteRelease];
+                return;
+            }
+            mHTTPContent = content;
+        }
         
         if ( mHTTPContent == nil ) {
             NSMutableDictionary *userInfo = NSMutableDictionary.dictionary;
