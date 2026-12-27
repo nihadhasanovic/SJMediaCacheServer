@@ -278,8 +278,10 @@ static NSString *HLS_AES_KEY_MIME_TYPE = @"application/octet-stream";
     }
 }
 
+/// Takes the asset manager's lock first, as the manager does when it clears an asset: _onPlaylist asks it for the variant's
+/// asset. Asked with only this asset's lock held, the two deadlocked, and every request with them.
 - (nullable id<MCSAssetContent>)createPlaylistContentWithOriginalURL:(NSURL *)originalURL currentURL:(NSURL *)currentURL playlist:(NSData *)rawData error:(out NSError **)errorPtr {
-    @synchronized (self) {
+    @synchronized (MCSAssetManager.shared) { @synchronized (self) {
         if ( mPlaylistContent == nil ) {
             NSError *error = nil;
             NSString *proxyPlaylist = [HLSAssetParser proxyPlaylistWithAsset:self.name originalURL:originalURL currentURL:currentURL playlist:rawData variantStreamSelectionHandler:_variantStreamSelectionHandler renditionSelectionHandler:_renditionSelectionHandler error:&error];
@@ -293,7 +295,7 @@ static NSString *HLS_AES_KEY_MIME_TYPE = @"application/octet-stream";
             if ( error != nil && errorPtr != NULL ) *errorPtr = error;
         }
         return mPlaylistContent != nil ? [mPlaylistContent readwriteRetain] : nil;
-    }
+    } }
 }
 
 - (nullable id<MCSAssetContent>)getAESKeyContentWithOriginalURL:(NSURL *)originalURL {

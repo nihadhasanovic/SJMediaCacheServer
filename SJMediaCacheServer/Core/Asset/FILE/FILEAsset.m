@@ -141,8 +141,10 @@
 }
 
 /// 该操作将会对 content 进行一次 readwriteRetain, 请在不需要时, 调用一次 readwriteRelease.
+///
+/// Takes the asset manager's lock first, as the manager does when it clears an asset: it is told of the metadata below.
 - (nullable id<MCSAssetContent>)createContentWithDataType:(MCSDataType)dataType response:(id<MCSDownloadResponse>)response error:(NSError **)error {
-    @synchronized (self) {
+    @synchronized (MCSAssetManager.shared) { @synchronized (self) {
         BOOL shouldNotify = NO;
         @try {
             switch ( dataType ) {
@@ -189,7 +191,7 @@
                 }
             }
         }
-    }
+    } }
 }
 
 - (nullable id<MCSAssetReader>)readerWithRequest:(id<MCSRequest>)request networkTaskPriority:(float)networkTaskPriority readDataDecryptor:(NSData *(^_Nullable)(NSURLRequest *request, NSUInteger offset, NSData *data))readDataDecryptor delegate:(nullable id<MCSAssetReaderDelegate>)delegate {
