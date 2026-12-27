@@ -144,16 +144,17 @@
                     return;
                 }
                 @synchronized (self) {
-                    if ( timer == self->mTimer ) {
-                        if ( error != nil ) {
-                            MCSHeartbeatErrorLog(@"%@<%p>.allAttemptsFailed { url: %@, error: %@ } -- invoking failureHandler;\n", NSStringFromClass(self.class), self, reqURL, error);
-                            [self stop];
-                            self->mFailureHandler();
-                            return;
-                        }
+                    if ( timer != self->mTimer ) return;
+                    if ( error == nil ) {
                         [timer resume];
+                        return;
                     }
+                    MCSHeartbeatErrorLog(@"%@<%p>.allAttemptsFailed { url: %@, error: %@ } -- invoking failureHandler;\n", NSStringFromClass(self.class), self, reqURL, error);
+                    [self stop];
                 }
+                // Not under the lock: the handler takes the server's, which a restart holds while the
+                // new listener's queue waits for this one.
+                self->mFailureHandler();
             }];
         }];
         [mTimer resume];

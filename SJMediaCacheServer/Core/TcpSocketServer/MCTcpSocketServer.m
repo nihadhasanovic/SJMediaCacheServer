@@ -353,13 +353,20 @@ static NSString *MCErrorLogsFilePath;
     nw_listener_set_new_connection_handler(listener, ^(nw_connection_t  _Nonnull connection) {
         __strong typeof(_self) self = _self;
         if ( self == nil ) return;
-        @synchronized (self) {
-            [self _onConnect:connection];
-        }
+        // Not under the lock: a (re)start holds it until this same queue reports the new
+        // listener ready, so a connection arriving first would block both for good.
+        [self _onConnect:connection];
     });
     mListener = listener;
     nw_listener_start(listener);
-    dispatch_semaphore_wait(sync, DISPATCH_TIME_FOREVER);
+    // A listener can stay `waiting` and report nothing more. Waiting for it without an end kept
+    // the lock for good: no heartbeat and no restart could bring the server back.
+    if ( dispatch_semaphore_wait(sync, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC))) != 0 ) {
+        MCSServerErrorLog(@"%@: <%p>.listenerNotReady { requestedPort: %u } -- giving up on it;\n", NSStringFromClass(self.class), self, port);
+        nw_listener_cancel(listener);
+        mListener = nil;
+        if ( self.isRunning ) [self _setNeedsRestartServer];
+    }
 }
 
 - (void)_onConnect:(nw_connection_t)connection {
@@ -385,7 +392,9 @@ static NSString *MCErrorLogsFilePath;
             __strong typeof(_self) self = _self;
             if ( self == nil ) return;
             @synchronized (self) {
-                if ( self.isRunning && self->mShouldRestartServer ) {
+                BOOL shouldRestart = self->mShouldRestartServer;
+                self->mShouldRestartServer = NO; // also when stopped, or no later failure could schedule one
+                if ( self.isRunning && shouldRestart ) {
                     [self _restartServer];
                 }
             }
