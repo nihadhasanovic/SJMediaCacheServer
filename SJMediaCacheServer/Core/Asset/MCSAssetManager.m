@@ -142,6 +142,8 @@
 - (nullable id<MCSAssetReader>)readerWithRequest:(NSURLRequest *)proxyRequest networkTaskPriority:(float)networkTaskPriority delegate:(nullable id<MCSAssetReaderDelegate>)delegate {
     id<MCSAsset> asset = [self assetWithURL:proxyRequest.URL];
     MCSAssetDebugLog(@"MCSAssetManager: readerWithRequest { proxyRequestURL: %@, assetName: %@, assetIsStored: %d };\n", proxyRequest.URL, asset.name, asset.isStored);
+    // Nothing else tells: with the time of their download alone, the trim removed the videos kept longest, watched daily or not.
+    [self assetDidRead:asset];
     id<MCSAssetReader> reader = [asset readerWithRequest:[MCSRequest.alloc initWithProxyRequest:proxyRequest] networkTaskPriority:networkTaskPriority readDataDecryptor:_readDataDecryptor delegate:delegate];
     return reader;
 }
