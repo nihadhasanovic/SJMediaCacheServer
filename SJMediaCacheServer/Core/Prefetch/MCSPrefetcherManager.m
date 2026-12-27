@@ -9,6 +9,7 @@
 #import "HLSPrefetcher.h"
 #import "FILEPrefetcher.h"
 #import "MCSURL.h"
+#import "MCSError.h"
 
 @interface MCSPrefetchOperation : NSOperation<MCSPrefetchTask>
 - (instancetype)initWithURL:(NSURL *)URL prefetchSize:(NSUInteger)bytes progress:(void(^_Nullable)(float progress))progressBlock completion:(void(^_Nullable)(NSError *_Nullable error))completionHandler;
@@ -100,6 +101,14 @@
 
         if ( _isCancelled ) {
             [self _completeOperationIfExecuting];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if ( self->_mcs_completionHandler != nil ) {
+                    self->_mcs_completionHandler([NSError mcs_errorWithCode:MCSCancelledError userInfo:@{
+                        MCSErrorUserInfoObjectKey : self,
+                        MCSErrorUserInfoReasonKey : @"预加载被取消了"
+                    }]);
+                }
+            });
             return;
         }
         
