@@ -408,13 +408,15 @@
 
 #pragma mark - MCSAssetObserver
 
+/// Aborts on another thread: the asset, and often the asset manager, hold their locks meanwhile, and a reader that prepares
+/// or ends waits for the asset with its own lock held. Waiting for it here, the two deadlocked, and every request with them.
 - (void)assetWillClear:(id<MCSAsset>)asset {
-    @synchronized (self) {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         [self abortWithError:[NSError mcs_errorWithCode:MCSAbortError userInfo:@{
             MCSErrorUserInfoObjectKey : asset,
             MCSErrorUserInfoReasonKey : @"Unable to continue reading the asset because it is about to be cleared."
         }]];
-    }
+    });
 }
 
 #pragma mark - MCSAssetContentReaderDelegate
