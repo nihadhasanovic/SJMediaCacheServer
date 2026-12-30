@@ -23,6 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSMutableURLRequest *)mcs_requestWithRedirectURL:(NSURL *)URL;
 - (NSURLRequest *)mcs_requestWithHTTPAdditionalHeaders:(nullable NSDictionary<NSString *, NSString *> *)HTTPAdditionalHeaders;
 
+/// The first bytes to fetch of a file that is not known yet; 0: all of it. A `Range` header would name another content.
+@property (nonatomic, readonly) NSUInteger mcs_firstLength;
+- (NSURLRequest *)mcs_requestWithFirstLength:(NSUInteger)length;
+
 - (NSDictionary *)mcs_headers;
 - (NSRange)mcs_range;
 - (NSString *)mcs_description;

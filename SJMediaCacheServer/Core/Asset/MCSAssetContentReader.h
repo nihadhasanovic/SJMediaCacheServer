@@ -53,5 +53,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithAsset:(id<MCSAsset>)asset request:(NSURLRequest *)request networkTaskPriority:(float)priority dataType:(MCSDataType)dataType delegate:(id<MCSAssetContentReaderDelegate>)delegate;
 
 - (instancetype)initWithAsset:(id<MCSAsset>)asset request:(NSURLRequest *)request rangeInAsset:(NSRange)range contentReadwrite:(nullable id<MCSAssetContent>)content /* 如果content不存在将会通过asset进行创建 */ networkTaskPriority:(float)priority dataType:(MCSDataType)dataType delegate:(id<MCSAssetContentReaderDelegate>)delegate;
+
+/// Whether the file is loaded in the pieces a CDN keeps instead of as one. Set before `prepare`.
+@property (nonatomic) BOOL loadsInPieces;
 @end
 NS_ASSUME_NONNULL_END

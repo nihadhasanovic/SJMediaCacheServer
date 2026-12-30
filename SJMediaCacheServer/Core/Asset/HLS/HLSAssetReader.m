@@ -88,16 +88,36 @@
             case MCSDataTypeHLSSegment: {
                 NSRange byteRange = MCSRequestRange(MCSRequestGetContentRange(mRequest.allHTTPHeaderFields));
                 id<HLSAssetSegment> content = [mAsset getSegmentContentWithOriginalURL:mRequest.URL byteRange:byteRange];
+                // A part of the segment asked for by itself is another content.
+                BOOL loadsInPieces = byteRange.location == NSNotFound && [mAsset startsWithSegmentOfOriginalURL:mRequest.URL];
+                // "bytes=N-", as a player asks after a break, is the rest of the segment and not all of it.
+                NSUInteger start = byteRange.location != NSNotFound && byteRange.length == NSNotFound && [mAsset hasWholeSegmentOfOriginalURL:mRequest.URL] ? byteRange.location : 0;
+                NSRange range = content.byteRange;
+                if ( content != nil && start != 0 ) {
+                    if ( start >= content.totalLength ) {
+                        [content readwriteRelease];
+                        [self _abortWithError:[NSError mcs_errorWithCode:MCSInvalidParameterError userInfo:@{
+                            MCSErrorUserInfoObjectKey : mRequest,
+                            MCSErrorUserInfoReasonKey : @"The range starts past the end of the segment."
+                        }]];
+                        return;
+                    }
+                    range = NSMakeRange(start, content.totalLength - start);
+                }
                 if      ( content == nil ) {
-                    mReader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
+                    MCSAssetHTTPContentReader *reader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest rangeInAsset:NSMakeRange(start, 0) contentReadwrite:nil networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
+                    reader.loadsInPieces = loadsInPieces;
+                    mReader = reader;
                 }
                 // is full
                 else if ( content.length == content.totalLength) {
-                    mReader = [MCSAssetFileContentReader.alloc initWithAsset:mAsset fileContent:content rangeInAsset:content.byteRange delegate:self];
+                    mReader = [MCSAssetFileContentReader.alloc initWithAsset:mAsset fileContent:content rangeInAsset:range delegate:self];
                 }
                 // is partial
                 else {
-                    mReader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest rangeInAsset:content.byteRange contentReadwrite:content networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
+                    MCSAssetHTTPContentReader *reader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest rangeInAsset:range contentReadwrite:content networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
+                    reader.loadsInPieces = loadsInPieces;
+                    mReader = reader;
                 }
                 [content readwriteRelease];
             }

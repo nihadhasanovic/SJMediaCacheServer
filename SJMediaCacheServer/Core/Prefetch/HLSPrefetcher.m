@@ -200,8 +200,8 @@ typedef NS_ENUM(NSUInteger, HLSPrefetcherState) {
                             break;
                     }
                     
-                    // finished
-                    if ( reader.status == MCSReaderStatusFinished ) {
+                    // finished, or as much as was asked for: a request for less than the file never brings its end
+                    if ( reader.status == MCSReaderStatusFinished || (mPrefetchSize != 0 && mLength >= mPrefetchSize) ) {
                         [self _readDidFinish:reader];
                     }
                 }
@@ -326,7 +326,7 @@ typedef NS_ENUM(NSUInteger, HLSPrefetcherState) {
 
     // size mode: specified size
     if ( mPrefetchSize != 0 ) {
-        if ( mLength >= mPrefetchSize ) {
+        if ( mLength >= mPrefetchSize || mNextItemIndex >= asset.allItemsCount ) {
             mState = HLSPrefetcherStateCompleted;
             [self _notifyComplete:nil];
             return;
@@ -354,6 +354,8 @@ typedef NS_ENUM(NSUInteger, HLSPrefetcherState) {
         }
     }
     NSURLRequest *request = [NSURLRequest mcs_requestWithURL:proxyURL headers:headers];
+    // Asked for whole and cancelled, a CDN keeps nothing of the file; a range of its own stays there.
+    if ( mPrefetchSize != 0 && headers == nil ) request = [request mcs_requestWithFirstLength:mPrefetchSize - mLength];
     mCurReader = [MCSAssetManager.shared readerWithRequest:request networkTaskPriority:0 delegate:self];
     [mCurReader prepare];
     
