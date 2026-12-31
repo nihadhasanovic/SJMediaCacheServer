@@ -43,7 +43,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable id<MCSAssetContent>)createSubtitlesContentWithOriginalURL:(NSURL *)originalURL data:(NSData *)data error:(out NSError **)error; // retained, should release after;
 
 - (nullable id<HLSAssetSegment>)getSegmentContentWithOriginalURL:(NSURL *)originalURL byteRange:(NSRange)byteRange; // content readwrite is retained, should release after;
-- (BOOL)startsWithSegmentOfOriginalURL:(NSURL *)originalURL;
 - (BOOL)hasWholeSegmentOfOriginalURL:(NSURL *)originalURL; // not an #EXT-X-BYTERANGE part
 - (nullable id<MCSAssetContent>)createContentWithDataType:(MCSDataType)dataType response:(id<MCSDownloadResponse>)response error:(NSError **)error; // This method is used only for creating segment content; retained, should release after;
 

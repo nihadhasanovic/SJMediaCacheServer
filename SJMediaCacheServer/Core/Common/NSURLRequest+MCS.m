@@ -46,16 +46,6 @@
     return MCSRequestRange(MCSRequestGetContentRange(self.mcs_headers));
 }
 
-- (NSUInteger)mcs_firstLength {
-    return [[NSURLProtocol propertyForKey:@"MCSFirstLength" inRequest:self] unsignedIntegerValue];
-}
-
-- (NSURLRequest *)mcs_requestWithFirstLength:(NSUInteger)length {
-    NSMutableURLRequest *request = [self mutableCopy];
-    [NSURLProtocol setProperty:@(length) forKey:@"MCSFirstLength" inRequest:request];
-    return request;
-}
-
 - (NSDictionary *)mcs_headers {
     return self.allHTTPHeaderFields;
 }

@@ -315,17 +315,9 @@
     id<MCSAssetContent>_Nullable mHTTPContent;
     id<MCSDownloadTask>_Nullable mTask;
     float mNetworkTaskPriority;
-    NSUInteger mFirstLength; // of a file that is not known yet; 0: all of it
-    BOOL mHasRest; // of a file bigger than the piece being downloaded
     UInt64 mPosition; // of the next data the running task brings
 }
 @end
-
-/// What a CDN keeps of a file once a byte of it was asked for. A range that reaches into another piece has to come from the
-/// origin, and so does the whole file if it is asked for as one.
-static NSUInteger const MCSPieceLength = 1024 * 1024;
-/// By then a player has begun, and the rest comes as one.
-static NSUInteger const MCSPiecesEnd = 2 * MCSPieceLength;
 
 @implementation MCSAssetHTTPContentReader
 - (instancetype)initWithAsset:(id<MCSAsset>)asset request:(NSURLRequest *)request networkTaskPriority:(float)priority dataType:(MCSDataType)dataType delegate:(id<MCSAssetContentReaderDelegate>)delegate {
@@ -355,8 +347,11 @@ static NSUInteger const MCSPiecesEnd = 2 * MCSPieceLength;
     
     if ( mHTTPContent != nil ) {
         // broken point download
-        if ( NSMaxRange(mReadRange) > mHTTPContent.position + mHTTPContent.length && (mRequest.mcs_firstLength == 0 || mRequest.mcs_firstLength > mHTTPContent.length) ) {
-            [self _downloadMissing];
+        NSUInteger start = (NSUInteger)(mHTTPContent.position + mHTTPContent.length);
+        if ( NSMaxRange(mReadRange) > start ) {
+            NSRange newRange = NSMakeRange(start, NSMaxRange(mReadRange) - start);
+            NSURLRequest *newRequest = [[mRequest mcs_requestWithRange:newRange] mcs_requestWithHTTPAdditionalHeaders:[mAsset.configuration HTTPAdditionalHeadersForDataRequestsOfType:mDataType]];
+            mTask = [MCSDownload.shared downloadWithRequest:newRequest priority:mNetworkTaskPriority delegate:self];
         }
         [mHTTPContent readwriteRetain]; // retain for read
         [self contentDidReady:mHTTPContent range:mReadRange];
@@ -364,9 +359,6 @@ static NSUInteger const MCSPiecesEnd = 2 * MCSPieceLength;
     // download ts all content
     else {
         NSURLRequest *request = [mRequest mcs_requestWithHTTPAdditionalHeaders:[mAsset.configuration HTTPAdditionalHeadersForDataRequestsOfType:mDataType]];
-        mFirstLength = mRequest.mcs_firstLength ?: (_loadsInPieces ? MCSPieceLength : 0);
-        mHasRest = mRequest.mcs_firstLength == 0 && _loadsInPieces;
-        if ( mFirstLength != 0 ) request = [request mcs_requestWithRange:NSMakeRange(0, mFirstLength)];
         // Only the rest was asked for, but a content holds its file from the first byte.
         if ( mReadRange.location != 0 ) {
             NSMutableURLRequest *whole = [request mutableCopy];
@@ -377,17 +369,6 @@ static NSUInteger const MCSPiecesEnd = 2 * MCSPieceLength;
     }
 }
 
-- (void)_downloadMissing {
-    NSUInteger start = (NSUInteger)(mHTTPContent.position + mHTTPContent.length);
-    NSUInteger end = NSMaxRange(mReadRange);
-    if ( start >= end ) return;
-    NSUInteger pieceEnd = (start / MCSPieceLength + 1) * MCSPieceLength;
-    mHasRest = _loadsInPieces && start < MCSPiecesEnd && end > pieceEnd;
-    if ( mHasRest ) end = pieceEnd;
-    NSURLRequest *newRequest = [[mRequest mcs_requestWithRange:NSMakeRange(start, end - start)] mcs_requestWithHTTPAdditionalHeaders:[mAsset.configuration HTTPAdditionalHeadersForDataRequestsOfType:mDataType]];
-    mTask = [MCSDownload.shared downloadWithRequest:newRequest priority:mNetworkTaskPriority delegate:self];
-}
-
 #pragma mark - MCSDownloadTaskDelegate
 
 - (void)downloadTask:(id<MCSDownloadTask>)task willPerformHTTPRedirectionWithNewRequest:(NSURLRequest *)request { }
@@ -395,10 +376,6 @@ static NSUInteger const MCSPiecesEnd = 2 * MCSPieceLength;
 - (void)downloadTask:(id<MCSDownloadTask>)task didReceiveResponse:(id<MCSDownloadResponse>)response {
     mPosition = response.range.location;
     if ( mHTTPContent == nil ) {
-        if ( mFirstLength != 0 ) {
-            // The content is the whole file, whatever part of it was asked for.
-            response = [MCSDownloadResponse.alloc initWithOriginalRequest:mRequest currentRequest:response.currentRequest statusCode:200 pathExtension:response.pathExtension totalLength:response.totalLength range:NSMakeRange(0, response.totalLength) contentType:response.contentType];
-        }
         NSRange range = response.range;
         if ( mReadRange.location != 0 ) { // only the rest of it is read
             if ( mReadRange.location >= NSMaxRange(range) ) {
@@ -430,7 +407,6 @@ static NSUInteger const MCSPiecesEnd = 2 * MCSPieceLength;
         }
         
         [mHTTPContent readwriteRetain]; // retain for read
-        mReadRange = range;
         [self contentDidReady:mHTTPContent range:range];
     }
 }
@@ -444,10 +420,7 @@ static NSUInteger const MCSPiecesEnd = 2 * MCSPieceLength;
 }
 
 - (void)downloadTask:(id<MCSDownloadTask>)task didCompleteWithError:(NSError *)error {
-    @synchronized (self) { // or an abort right now would miss the next task
-        mTask = nil;
-        if ( error == nil && mHasRest && self.status == MCSReaderStatusReadyToRead ) [self _downloadMissing];
-    }
+    mTask = nil;
     if ( error != nil ) {
         [self abortWithError:error];
     }

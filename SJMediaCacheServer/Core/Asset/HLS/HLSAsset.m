@@ -401,14 +401,6 @@ static NSString *HLS_AES_KEY_MIME_TYPE = @"application/octet-stream";
     }
 }
 
-- (BOOL)startsWithSegmentOfOriginalURL:(NSURL *)originalURL {
-    @synchronized (self) {
-        id<HLSSegment> first = mParser.segments.firstObject;
-        if ( first == nil || first.byteRange.length != NSNotFound ) return NO;
-        return [[MCSURL.shared restoreURLFromHLSProxyURI:first.URI] isEqual:originalURL];
-    }
-}
-
 - (BOOL)hasWholeSegmentOfOriginalURL:(NSURL *)originalURL {
     @synchronized (self) {
         return mSegmentItems[[self generateSegmentIdentifierWithOriginalURL:originalURL]] != nil;

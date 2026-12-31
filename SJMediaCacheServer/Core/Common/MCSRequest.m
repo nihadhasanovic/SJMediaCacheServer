@@ -25,6 +25,6 @@
 }
 
 - (NSURLRequest *)restoreOriginalRequest {
-    return [[_proxyRequest mcs_requestWithRedirectURL:self.originalURL] mcs_requestWithFirstLength:_proxyRequest.mcs_firstLength];
+    return [_proxyRequest mcs_requestWithRedirectURL:self.originalURL];
 }
 @end

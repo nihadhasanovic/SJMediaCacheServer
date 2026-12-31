@@ -88,8 +88,6 @@
             case MCSDataTypeHLSSegment: {
                 NSRange byteRange = MCSRequestRange(MCSRequestGetContentRange(mRequest.allHTTPHeaderFields));
                 id<HLSAssetSegment> content = [mAsset getSegmentContentWithOriginalURL:mRequest.URL byteRange:byteRange];
-                // A part of the segment asked for by itself is another content.
-                BOOL loadsInPieces = byteRange.location == NSNotFound && [mAsset startsWithSegmentOfOriginalURL:mRequest.URL];
                 // "bytes=N-", as a player asks after a break, is the rest of the segment and not all of it.
                 NSUInteger start = byteRange.location != NSNotFound && byteRange.length == NSNotFound && [mAsset hasWholeSegmentOfOriginalURL:mRequest.URL] ? byteRange.location : 0;
                 NSRange range = content.byteRange;
@@ -105,9 +103,7 @@
                     range = NSMakeRange(start, content.totalLength - start);
                 }
                 if      ( content == nil ) {
-                    MCSAssetHTTPContentReader *reader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest rangeInAsset:NSMakeRange(start, 0) contentReadwrite:nil networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
-                    reader.loadsInPieces = loadsInPieces;
-                    mReader = reader;
+                    mReader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest rangeInAsset:NSMakeRange(start, 0) contentReadwrite:nil networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
                 }
                 // is full
                 else if ( content.length == content.totalLength) {
@@ -115,9 +111,7 @@
                 }
                 // is partial
                 else {
-                    MCSAssetHTTPContentReader *reader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest rangeInAsset:range contentReadwrite:content networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
-                    reader.loadsInPieces = loadsInPieces;
-                    mReader = reader;
+                    mReader = [MCSAssetHTTPContentReader.alloc initWithAsset:mAsset request:mRequest rangeInAsset:range contentReadwrite:content networkTaskPriority:_networkTaskPriority dataType:MCSDataTypeHLSSegment delegate:self];
                 }
                 [content readwriteRelease];
             }
